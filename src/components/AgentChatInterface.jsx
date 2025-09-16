@@ -1,241 +1,217 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { Send, Sparkles, User, Bot, Loader2 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
-import { generateMockProducts } from '../utils/mockData'
+import { X, Send, Loader2, Sparkles } from 'lucide-react'
+import { useProducts } from '../context/ProductContext'
 
-export default function AgentChatInterface({ variant = 'default' }) {
-  const { state, dispatch, ACTIONS } = useApp()
+const AgentChatInterface = ({ onClose }) => {
   const [messages, setMessages] = useState([
     {
       id: 1,
-      type: 'bot',
+      type: 'assistant',
       content: "Hi! I'm your AI discovery assistant. I can help you find products, answer questions, and make personalized recommendations. What are you looking for today?",
-      timestamp: new Date().toISOString()
+      timestamp: new Date()
     }
   ])
-  const [inputValue, setInputValue] = useState('')
+  const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const messagesEndRef = useRef(null)
+  const { searchProducts } = useProducts()
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+  }
 
   useEffect(() => {
     scrollToBottom()
   }, [messages])
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  const generateAIResponse = async (userMessage) => {
+    // Simulate AI processing
+    await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 2000))
+    
+    const lowerMessage = userMessage.toLowerCase()
+    
+    // Pattern matching for different types of queries
+    if (lowerMessage.includes('headphones') || lowerMessage.includes('audio')) {
+      await searchProducts('headphones')
+      return "I found some great headphone options for you! Based on your query, I'd recommend checking out the Premium Wireless Headphones - they offer excellent noise cancellation and premium sound quality. Would you like me to show you more audio products or help you with specific features you're looking for?"
+    }
+    
+    if (lowerMessage.includes('office') || lowerMessage.includes('work') || lowerMessage.includes('chair')) {
+      await searchProducts('office')
+      return "Perfect! I've found some excellent office equipment for you. The Ergonomic Office Chair caught my attention - it has great lumbar support which is essential for long work sessions. Are you setting up a home office or looking for specific ergonomic features?"
+    }
+    
+    if (lowerMessage.includes('gift') || lowerMessage.includes('present')) {
+      return "Great! I love helping with gift ideas. To give you the best recommendations, could you tell me:\n\n• Who is the gift for?\n• What's your budget range?\n• Any hobbies or interests they have?\n\nThis will help me suggest the perfect products!"
+    }
+    
+    if (lowerMessage.includes('budget') || lowerMessage.includes('cheap') || lowerMessage.includes('affordable')) {
+      await searchProducts('under 100')
+      return "I understand you're looking for budget-friendly options! I've filtered products to show you great value items. The Portable Coffee Maker is excellent quality at under $90. Would you like me to show you more affordable options in specific categories?"
+    }
+    
+    if (lowerMessage.includes('tech') || lowerMessage.includes('electronics') || lowerMessage.includes('gadget')) {
+      await searchProducts('electronics')
+      return "Tech enthusiast, I see! 🔧 I've pulled up our latest electronics. The Smart Watch Pro is particularly popular right now with its advanced health monitoring features. Are you interested in specific tech categories like smartphones, computers, or smart home devices?"
+    }
+    
+    // Default responses for general queries
+    const responses = [
+      "That's an interesting request! Let me search for relevant products and see what I can find for you. What specific features or price range are you considering?",
+      "I'd be happy to help you discover the perfect products! Could you give me a bit more detail about what you're looking for? For example, your budget range or specific use case?",
+      "Great question! I can definitely help you with that. To provide the best recommendations, it would be helpful to know more about your preferences and requirements.",
+      "I'm here to make your discovery journey easier! Let me know what specific aspects are most important to you - quality, price, brand, or particular features?"
+    ]
+    
+    return responses[Math.floor(Math.random() * responses.length)]
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!inputValue.trim() || isLoading) return
+    if (!input.trim() || isLoading) return
 
     const userMessage = {
       id: Date.now(),
       type: 'user',
-      content: inputValue,
-      timestamp: new Date().toISOString()
+      content: input.trim(),
+      timestamp: new Date()
     }
 
     setMessages(prev => [...prev, userMessage])
-    setInputValue('')
+    setInput('')
     setIsLoading(true)
 
-    // Log user activity
-    dispatch({
-      type: ACTIONS.LOG_ACTIVITY,
-      payload: { type: 'chat_message', data: { message: inputValue } }
-    })
-
-    // Simulate AI response
-    setTimeout(() => {
-      const response = generateAIResponse(inputValue, state.user.preferences)
-      const botMessage = {
+    try {
+      const aiResponse = await generateAIResponse(userMessage.content)
+      
+      const assistantMessage = {
         id: Date.now() + 1,
-        type: 'bot',
-        content: response.message,
-        timestamp: new Date().toISOString(),
-        products: response.products || null
+        type: 'assistant',
+        content: aiResponse,
+        timestamp: new Date()
       }
 
-      setMessages(prev => [...prev, botMessage])
+      setMessages(prev => [...prev, assistantMessage])
+    } catch (error) {
+      console.error('Error generating AI response:', error)
+      const errorMessage = {
+        id: Date.now() + 1,
+        type: 'assistant',
+        content: "I apologize, but I'm having trouble processing your request right now. Please try again in a moment.",
+        timestamp: new Date()
+      }
+      setMessages(prev => [...prev, errorMessage])
+    } finally {
       setIsLoading(false)
-    }, 1000 + Math.random() * 2000)
-  }
-
-  const generateAIResponse = (userInput, preferences) => {
-    const input = userInput.toLowerCase()
-    
-    // Simple keyword matching for demo
-    if (input.includes('chair') || input.includes('furniture')) {
-      return {
-        message: "I found some great chair options for you! Based on your preferences, here are some recommendations that match your style and budget:",
-        products: generateMockProducts(3, { ...preferences, category: 'Home & Garden' })
-      }
-    }
-    
-    if (input.includes('laptop') || input.includes('computer')) {
-      return {
-        message: "Here are some excellent laptop options within your budget range. I've considered your preferences for modern design:",
-        products: generateMockProducts(3, { ...preferences, category: 'Electronics' })
-      }
-    }
-    
-    if (input.includes('gift') || input.includes('present')) {
-      return {
-        message: "Gift ideas coming right up! Based on your interests, here are some thoughtful options:",
-        products: generateMockProducts(4, preferences)
-      }
-    }
-    
-    if (input.includes('budget') || input.includes('cheap') || input.includes('affordable')) {
-      return {
-        message: "I understand you're looking for budget-friendly options. Here are some great products that offer excellent value:",
-        products: generateMockProducts(3, { ...preferences, maxPrice: 100 })
-      }
-    }
-
-    // Default response
-    return {
-      message: "I'd be happy to help you find what you're looking for! Could you tell me more about what type of product you need, your budget range, or any specific features you're interested in?",
-      products: null
     }
   }
 
-  const handleProductSave = (product) => {
-    dispatch({
-      type: ACTIONS.LOG_ACTIVITY,
-      payload: { type: 'product_save', productId: product.productId, data: { source: 'chat' } }
-    })
-  }
-
-  const isExpanded = variant === 'expanded'
+  const quickActions = [
+    "Find me a gift under $100",
+    "Show me office setup essentials",
+    "I need workout equipment",
+    "Looking for kitchen gadgets"
+  ]
 
   return (
-    <div className={`flex flex-col ${isExpanded ? 'h-screen' : 'h-96 md:h-[500px]'} bg-surface rounded-lg border border-gray-200 shadow-card`}>
-      {/* Header */}
-      <div className="flex items-center space-x-3 p-4 border-b border-gray-200">
-        <div className="w-8 h-8 bg-gradient-to-br from-primary to-accent rounded-full flex items-center justify-center">
-          <Sparkles className="w-4 h-4 text-white" />
-        </div>
-        <div>
-          <h3 className="font-semibold text-text-primary">AI Discovery Assistant</h3>
-          <p className="text-xs text-text-secondary">Ask me anything about products</p>
-        </div>
-      </div>
-
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {messages.map((message) => (
-          <div key={message.id} className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`flex items-start space-x-2 max-w-xs sm:max-w-sm lg:max-w-md ${message.type === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`}>
-              {/* Avatar */}
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                message.type === 'user' 
-                  ? 'bg-primary text-white' 
-                  : 'bg-gradient-to-br from-primary to-accent text-white'
-              }`}>
-                {message.type === 'user' ? (
-                  <User className="w-4 h-4" />
-                ) : (
-                  <Bot className="w-4 h-4" />
-                )}
-              </div>
-
-              {/* Message */}
-              <div className={`rounded-lg px-3 py-2 ${
-                message.type === 'user' 
-                  ? 'bg-primary text-white' 
-                  : 'bg-gray-100 text-text-primary'
-              }`}>
-                <p className="text-sm">{message.content}</p>
-                
-                {/* Products */}
-                {message.products && (
-                  <div className="mt-3 space-y-2">
-                    {message.products.map((product) => (
-                      <div key={product.productId} className="bg-white rounded-lg p-3 border">
-                        <div className="flex items-start space-x-3">
-                          <img
-                            src={product.imageUrl}
-                            alt={product.name}
-                            className="w-12 h-12 object-cover rounded-md flex-shrink-0"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <h4 className="font-medium text-text-primary text-sm truncate">
-                              {product.name}
-                            </h4>
-                            <p className="text-xs text-text-secondary">
-                              {product.category}
-                            </p>
-                            <div className="flex items-center justify-between mt-1">
-                              <span className="font-bold text-primary text-sm">
-                                ${product.price}
-                              </span>
-                              <button
-                                onClick={() => handleProductSave(product)}
-                                className="text-xs text-primary hover:underline"
-                              >
-                                Save
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                
-                <div className="text-xs opacity-70 mt-1">
-                  {new Date(message.timestamp).toLocaleTimeString([], { 
-                    hour: '2-digit', 
-                    minute: '2-digit' 
-                  })}
-                </div>
-              </div>
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="bg-surface rounded-xl shadow-modal w-full max-w-2xl h-[600px] flex flex-col animate-slide-up">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-text-primary">AI Discovery Assistant</h2>
+              <p className="text-sm text-text-secondary">Your personal product curator</p>
             </div>
           </div>
-        ))}
+          <button
+            onClick={onClose}
+            className="p-2 text-text-secondary hover:text-text-primary hover:bg-gray-100 rounded-lg transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-        {/* Loading indicator */}
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="flex items-start space-x-2 max-w-xs">
-              <div className="w-8 h-8 bg-gradient-to-br from-primary to-accent rounded-full flex items-center justify-center">
-                <Bot className="w-4 h-4 text-white" />
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
+              <div
+                className={`max-w-[80%] rounded-xl px-4 py-3 ${
+                  message.type === 'user'
+                    ? 'bg-primary text-white'
+                    : 'bg-gray-100 text-text-primary'
+                }`}
+              >
+                <p className="text-sm leading-relaxed whitespace-pre-line">{message.content}</p>
+                <p className={`text-xs mt-2 opacity-70 ${
+                  message.type === 'user' ? 'text-white/70' : 'text-text-secondary'
+                }`}>
+                  {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </p>
               </div>
-              <div className="bg-gray-100 rounded-lg px-3 py-2">
-                <div className="flex items-center space-x-2">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span className="text-sm text-text-secondary">Thinking...</span>
-                </div>
+            </div>
+          ))}
+          
+          {isLoading && (
+            <div className="flex justify-start">
+              <div className="bg-gray-100 rounded-xl px-4 py-3 flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                <span className="text-sm text-text-secondary">AI is thinking...</span>
               </div>
+            </div>
+          )}
+          
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Quick Actions */}
+        {messages.length === 1 && (
+          <div className="px-6 pb-4">
+            <p className="text-sm text-text-secondary mb-3">Try asking:</p>
+            <div className="flex flex-wrap gap-2">
+              {quickActions.map((action, index) => (
+                <button
+                  key={index}
+                  onClick={() => setInput(action)}
+                  className="text-sm bg-gray-100 hover:bg-gray-200 text-text-primary px-3 py-2 rounded-lg transition-colors"
+                >
+                  {action}
+                </button>
+              ))}
             </div>
           </div>
         )}
 
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* Input */}
-      <div className="p-4 border-t border-gray-200">
-        <form onSubmit={handleSubmit} className="flex items-center space-x-2">
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Ask me anything about products..."
-            disabled={isLoading}
-            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 disabled:opacity-50"
-          />
-          <button
-            type="submit"
-            disabled={!inputValue.trim() || isLoading}
-            className="p-2 bg-primary text-white rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150"
-          >
-            <Send className="w-4 h-4" />
-          </button>
-        </form>
+        {/* Input */}
+        <div className="p-6 border-t border-gray-200">
+          <form onSubmit={handleSubmit} className="flex gap-3">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask me anything about products..."
+              className="flex-1 input-field"
+              disabled={isLoading}
+            />
+            <button
+              type="submit"
+              disabled={!input.trim() || isLoading}
+              className="p-3 bg-primary text-white rounded-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   )
 }
+
+export default AgentChatInterface

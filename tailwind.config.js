@@ -16,7 +16,7 @@ export default {
         'text-secondary': 'hsl(220 10% 45%)',
       },
       fontFamily: {
-        'sans': ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'sans-serif'],
       },
       borderRadius: {
         'sm': '4px',

@@ -1,180 +1,110 @@
 import React, { useState } from 'react'
-import { Heart, ExternalLink, Plus, Star, ShoppingCart } from 'lucide-react'
+import { Heart, Plus, ExternalLink, Share2 } from 'lucide-react'
+import { useProducts } from '../context/ProductContext'
+import SaveToCollectionModal from './SaveToCollectionModal'
 
-export default function ProductCard({ product, variant = 'default', onSave, onAddToCollection }) {
-  const [isLiked, setIsLiked] = useState(false)
-  const [imageLoaded, setImageLoaded] = useState(false)
-
-  const handleLike = () => {
-    setIsLiked(!isLiked)
-  }
+const ProductCard = ({ product, variant = 'default' }) => {
+  const [showSaveModal, setShowSaveModal] = useState(false)
+  const [isSaved, setIsSaved] = useState(false)
 
   const handleSave = () => {
-    if (onSave) {
-      onSave(product)
+    setShowSaveModal(true)
+  }
+
+  const handleShare = () => {
+    if (navigator.share) {
+      navigator.share({
+        title: product.name,
+        text: product.description,
+        url: window.location.href,
+      })
+    } else {
+      // Fallback to copying to clipboard
+      navigator.clipboard.writeText(window.location.href)
+      alert('Link copied to clipboard!')
     }
   }
 
-  const formatPrice = (price) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD'
-    }).format(price)
-  }
-
-  const getVariantClasses = () => {
-    switch (variant) {
-      case 'compact':
-        return 'card hover:shadow-lg transition-all duration-150 cursor-pointer'
-      case 'withActions':
-        return 'card hover:shadow-lg transition-all duration-150 group'
-      default:
-        return 'card hover:shadow-lg transition-all duration-150'
-    }
+  const cardClasses = {
+    default: 'card hover:shadow-lg transition-shadow duration-200',
+    compact: 'card hover:shadow-md transition-shadow duration-200',
+    withActions: 'card hover:shadow-lg transition-shadow duration-200 group'
   }
 
   return (
-    <div className={getVariantClasses()}>
-      {/* Product Image */}
-      <div className="relative aspect-square mb-4 bg-gray-100 rounded-lg overflow-hidden">
-        {!imageLoaded && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="animate-pulse bg-gray-200 w-full h-full" />
-          </div>
-        )}
-        <img
-          src={product.imageUrl}
-          alt={product.name}
-          className={`w-full h-full object-cover transition-opacity duration-200 ${
-            imageLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-          onLoad={() => setImageLoaded(true)}
-          onError={() => setImageLoaded(true)}
-        />
-        
-        {/* Overlay Actions */}
-        {variant === 'withActions' && (
-          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center space-x-2">
-            <button
-              onClick={handleLike}
-              className={`p-2 rounded-full transition-all duration-150 ${
-                isLiked ? 'bg-red-500 text-white' : 'bg-white/20 text-white hover:bg-white/30'
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
-            </button>
-            <button
-              onClick={handleSave}
-              className="p-2 bg-white/20 text-white rounded-full hover:bg-white/30 transition-all duration-150"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <a
-              href={product.affiliateLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-2 bg-white/20 text-white rounded-full hover:bg-white/30 transition-all duration-150"
-            >
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-        )}
-
-        {/* Price Badge */}
-        <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-md">
-          <span className="font-bold text-primary">{formatPrice(product.price)}</span>
-        </div>
-
-        {/* Category Badge */}
-        <div className="absolute top-2 left-2 bg-primary/90 text-white px-2 py-1 rounded-md">
-          <span className="text-xs font-medium">{product.category}</span>
-        </div>
-      </div>
-
-      {/* Product Info */}
-      <div className="space-y-2">
-        <h3 className="font-semibold text-text-primary line-clamp-2 leading-tight">
-          {product.name}
-        </h3>
-        
-        {variant !== 'compact' && (
-          <p className="text-sm text-text-secondary line-clamp-2">
-            {product.description}
-          </p>
-        )}
-
-        {/* Rating */}
-        <div className="flex items-center space-x-1">
-          <div className="flex items-center">
-            {[...Array(5)].map((_, i) => (
-              <Star
-                key={i}
-                className={`w-3 h-3 ${
-                  i < Math.floor(product.rating || 4.5)
-                    ? 'text-yellow-400 fill-current'
-                    : 'text-gray-300'
-                }`}
-              />
-            ))}
-          </div>
-          <span className="text-xs text-text-secondary">
-            ({product.reviewCount || 127} reviews)
-          </span>
-        </div>
-
-        {/* Actions */}
-        {variant === 'default' && (
-          <div className="flex items-center justify-between pt-2">
-            <button
-              onClick={handleLike}
-              className={`p-2 rounded-lg transition-all duration-150 ${
-                isLiked ? 'text-red-500' : 'text-text-secondary hover:text-red-500'
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
-            </button>
-            
-            <div className="flex items-center space-x-2">
+    <>
+      <div className={cardClasses[variant]}>
+        {/* Product Image */}
+        <div className="relative">
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            className="w-full h-48 object-cover rounded-t-lg"
+          />
+          
+          {variant === 'withActions' && (
+            <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
               <button
                 onClick={handleSave}
-                className="btn-secondary text-sm px-3 py-1.5"
+                className="p-2 bg-surface/90 backdrop-blur-sm rounded-full shadow-md hover:bg-surface transition-colors"
+                title="Save to collection"
               >
-                Save
+                <Heart className={`w-4 h-4 ${isSaved ? 'fill-red-500 text-red-500' : 'text-text-secondary'}`} />
               </button>
+            </div>
+          )}
+        </div>
+
+        {/* Product Info */}
+        <div className="p-4">
+          <h3 className="font-semibold text-text-primary mb-2 line-clamp-2">
+            {product.name}
+          </h3>
+          <p className="text-text-secondary text-sm mb-3 line-clamp-3">
+            {product.description}
+          </p>
+          
+          <div className="flex items-center justify-between">
+            <span className="text-lg font-bold text-primary">
+              ${product.price}
+            </span>
+            <span className="text-xs text-text-secondary bg-gray-100 px-2 py-1 rounded-full">
+              {product.category}
+            </span>
+          </div>
+
+          {variant === 'withActions' && (
+            <div className="flex gap-2 mt-4">
               <a
                 href={product.affiliateLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-primary text-sm px-3 py-1.5 flex items-center space-x-1"
+                className="flex-1 btn-primary text-center text-sm py-2 px-3"
               >
-                <ShoppingCart className="w-3 h-3" />
-                <span>Buy</span>
+                <ExternalLink className="w-4 h-4 inline mr-1" />
+                View Product
               </a>
+              <button
+                onClick={handleShare}
+                className="btn-secondary p-2"
+                title="Share product"
+              >
+                <Share2 className="w-4 h-4" />
+              </button>
             </div>
-          </div>
-        )}
-
-        {variant === 'compact' && (
-          <div className="flex items-center justify-between pt-1">
-            <button
-              onClick={handleLike}
-              className={`p-1 rounded transition-all duration-150 ${
-                isLiked ? 'text-red-500' : 'text-text-secondary hover:text-red-500'
-              }`}
-            >
-              <Heart className={`w-3 h-3 ${isLiked ? 'fill-current' : ''}`} />
-            </button>
-            <a
-              href={product.affiliateLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-primary hover:underline"
-            >
-              View →
-            </a>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
+
+      {showSaveModal && (
+        <SaveToCollectionModal
+          product={product}
+          onClose={() => setShowSaveModal(false)}
+          onSaved={() => setIsSaved(true)}
+        />
+      )}
+    </>
   )
 }
+
+export default ProductCard

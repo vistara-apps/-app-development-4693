@@ -1,48 +1,51 @@
 import React, { useState, useEffect } from 'react'
 import AppShell from './components/AppShell'
-import Dashboard from './components/Dashboard'
+import ProductDiscovery from './components/ProductDiscovery'
 import Collections from './components/Collections'
 import AgentChatInterface from './components/AgentChatInterface'
-import OnboardingFlow from './components/OnboardingFlow'
-import { AppProvider } from './context/AppContext'
+import SubscriptionModal from './components/SubscriptionModal'
+import { UserProvider } from './context/UserContext'
+import { ProductProvider } from './context/ProductContext'
 
 function App() {
-  const [currentView, setCurrentView] = useState('dashboard')
-  const [isOnboarded, setIsOnboarded] = useState(false)
-
-  useEffect(() => {
-    const onboarded = localStorage.getItem('discoversphere_onboarded')
-    setIsOnboarded(!!onboarded)
-  }, [])
-
-  const handleOnboardingComplete = () => {
-    localStorage.setItem('discoversphere_onboarded', 'true')
-    setIsOnboarded(true)
-  }
-
-  if (!isOnboarded) {
-    return <OnboardingFlow onComplete={handleOnboardingComplete} />
-  }
+  const [currentView, setCurrentView] = useState('discover')
+  const [showChat, setShowChat] = useState(false)
+  const [showSubscription, setShowSubscription] = useState(false)
 
   const renderCurrentView = () => {
     switch (currentView) {
-      case 'dashboard':
-        return <Dashboard />
+      case 'discover':
+        return <ProductDiscovery />
       case 'collections':
         return <Collections />
-      case 'chat':
-        return <AgentChatInterface />
       default:
-        return <Dashboard />
+        return <ProductDiscovery />
     }
   }
 
   return (
-    <AppProvider>
-      <AppShell currentView={currentView} onViewChange={setCurrentView}>
-        {renderCurrentView()}
-      </AppShell>
-    </AppProvider>
+    <UserProvider>
+      <ProductProvider>
+        <div className="min-h-screen bg-bg">
+          <AppShell 
+            currentView={currentView}
+            onViewChange={setCurrentView}
+            onShowChat={() => setShowChat(true)}
+            onShowSubscription={() => setShowSubscription(true)}
+          >
+            {renderCurrentView()}
+          </AppShell>
+          
+          {showChat && (
+            <AgentChatInterface onClose={() => setShowChat(false)} />
+          )}
+          
+          {showSubscription && (
+            <SubscriptionModal onClose={() => setShowSubscription(false)} />
+          )}
+        </div>
+      </ProductProvider>
+    </UserProvider>
   )
 }
 
